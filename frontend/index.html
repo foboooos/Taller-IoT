@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#141415" />
     <meta name="description" content="Lecturas recientes de la estación de sensores IoT." />
-    <title>Estación IoT — Sensores</title>
+    <title>Estación IoT</title>
     <link rel="stylesheet" href="styles.css?v=2" />
     <script src="config.js"></script>
-    <script src="app.js?v=2" defer></script>
+    <script src="app.js?v=3" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -18,14 +18,7 @@
         <section class="page-heading" aria-labelledby="page-title">
           <div>
             <h1 id="page-title">Estación de sensores</h1>
-            <p class="subtitle">Lecturas en vivo de <strong id="device-value">esperando dispositivo</strong></p>
-          </div>
-          <div class="page-actions">
-            <div class="connection-status" id="connection-pill" role="status" aria-live="polite">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span id="connection-label">Conectando API</span>
-            </div>
-            <p class="refresh-note"><span class="live-mark" aria-hidden="true"></span>Consulta cada 5 s</p>
+            <p class="subtitle">Última lectura en vivo de: <strong id="device-value">esperando dispositivo</strong></p>
           </div>
         </section>
 
@@ -123,7 +116,6 @@
           </div>
         </section>
       </main>
-      <footer class="footer"><span>Monitor IoT · Taller 5</span><span>API <code id="api-address"></code></span></footer>
     </div>
   </body>
 </html>

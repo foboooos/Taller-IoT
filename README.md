@@ -1,35 +1,44 @@
-# Taller 5 — Conexión IoT
+# Estación IoT
 
-Sistema de recepción y visualización de lecturas de un ESP32. Incluye dos proyectos independientes: una API en Flask y un panel web estático.
+Proyecto del Taller 5 de Bases de Datos No Relacionales. Recibe lecturas de un ESP32, las guarda en MongoDB y muestra su estado en un panel web. Redis mantiene en caché la lectura más reciente.
 
-## Componentes
+## Requisitos
 
-- **Backend:** Python + Flask. `POST /sensor-data` recibe objetos JSON y almacena cada lectura en MongoDB.
-- **MongoDB:** persistencia del histórico; las últimas diez lecturas se consultan desde aquí.
-- **Redis:** base de datos clave-valor usada como caché temporal (30 segundos) del dato más reciente. Si Redis no está disponible, el panel puede obtener la última lectura desde MongoDB.
-- **Frontend:** HTML, CSS y JavaScript sin framework. Consulta el backend cada cinco segundos, presenta el último estado, el histórico, un gráfico de temperatura y alertas por umbral.
+- Docker Desktop con Docker Compose 2.22 o posterior.
+- Para publicar el proyecto durante una presentación: `cloudflared`.
+- Para enviar lecturas desde un dispositivo: ESP32 con conexión Wi-Fi.
 
-## Ejecutar localmente
+## Iniciar el proyecto
 
-Requisito: tener Docker Desktop con Docker Compose.
+Desde PowerShell, en la carpeta raíz del repositorio, ejecuta:
 
-Desde la carpeta raíz del proyecto:
-
-```bash
+```powershell
 docker compose up --build
 ```
 
-Después abre:
+Cuando los servicios estén listos, abre el panel en <http://localhost:8080>. La API también queda disponible localmente en el puerto 5000. Para comprobar las conexiones de base de datos, abre <http://localhost:8080/api/health>; MongoDB y Redis deben indicar `ok`.
 
-- Panel: <http://localhost:8080>
-- API: <http://localhost:5000>
-- Estado de servicios: <http://localhost:5000/health>
+Para detener los servicios, presiona `Ctrl+C` y ejecuta:
 
-Para detener los servicios, ejecuta `docker compose down`. MongoDB conserva su información en el volumen `mongo_data`; no uses `docker compose down -v` salvo que quieras borrar ese histórico.
+```powershell
+docker compose down
+```
 
-## Formato de datos y esquemas
+MongoDB guarda los datos en el volumen `mongo_data`, que se conserva al detener los servicios. Para borrarlo, ejecuta `docker compose down -v`.
 
-La API acepta el formato indicado en el taller y lo normaliza para el panel. Los campos adicionales se conservan.
+### Actualizar el frontend mientras se edita
+
+Para sincronizar los cambios guardados sin reconstruir la imagen en cada edición, inicia el proyecto con:
+
+```powershell
+docker compose up --watch
+```
+
+Compose Watch sincroniza los archivos del frontend con el contenedor. Recarga el navegador para ver los cambios. Si ya iniciaste el proyecto sin `--watch`, detén esa ejecución con `Ctrl+C` antes de iniciar Watch.
+
+## Enviar una lectura
+
+La API recibe el formato indicado en el taller:
 
 ```json
 {
@@ -40,101 +49,135 @@ La API acepta el formato indicado en el taller y lo normaliza para el panel. Los
 }
 ```
 
-`nivelAgua` es un entero de 0 a 4 y se convierte a `water_level` como porcentaje (0, 25, 50, 75 o 100). También se aceptan los nombres `device_id`, `temperature`, `humidity` y `water_level` para clientes que ya los usen. El backend agrega `received_at` (fecha UTC) e `_id` (identificador MongoDB).
+En Postman, crea una solicitud `POST` a `http://localhost:8080/sensor-data`. Selecciona **Body → raw → JSON**, pega el objeto anterior y pulsa **Send**. La respuesta esperada es `201 Created`.
 
-Cada documento de `taller_iot.sensor_readings` conserva los datos recibidos y agrega los campos normalizados `device_id` (texto), `temperature` y `humidity` (números), `water_level` (porcentaje), `received_at` (fecha) e `_id`. Así MongoDB guarda el histórico completo y el panel usa una forma estable de los campos.
+El endpoint también acepta los nombres `device_id`, `temperature`, `humidity` y `water_level`. Los campos adicionales del JSON se conservan. `nivelAgua` debe ser un entero entre 0 y 4; la API lo convierte a `water_level` en porcentaje: 0, 25, 50, 75 o 100.
 
-Redis usa la clave `sensor:latest`, con el JSON de la lectura más reciente como valor y un TTL de 30 segundos. Es adecuado para esta segunda base porque la consulta del valor actual es frecuente y reemplazable; MongoDB sigue siendo la fuente persistente del histórico.
+## Rutas de la API
 
-## Enviar una lectura de prueba
-
-Ejemplo en PowerShell:
-
-```powershell
-Invoke-RestMethod -Method Post `
-  -Uri http://localhost:8080/api/sensor-data `
-  -ContentType application/json `
-  -Body '{"deviceId":"esp32_1","temperatura":24.85,"humedad":58.25,"nivelAgua":2}'
-```
-
-También se incluye `examples/esp32_sender.ino`, un ejemplo para ESP32 que envía datos cada diez segundos. Usa valores simulados para probar el flujo: cambia las credenciales Wi-Fi, la URL y las tres variables por las lecturas reales de tus sensores. Si el ESP32 está en la red local, reemplaza `localhost` por la IP local del computador que ejecuta Docker.
-
-## API
-
-| Método | Ruta | Descripción |
+| Método | Ruta | Uso |
 |---|---|---|
-| `POST` | `/api/sensor-data` | Guarda una lectura JSON en MongoDB y actualiza la caché Redis. Responde `201`. |
-| `GET` | `/api/sensor-data/latest` | Devuelve el último dato; indica si provino de Redis o MongoDB. |
-| `GET` | `/api/sensor-data/history?limit=10` | Devuelve las últimas lecturas guardadas. `limit` acepta valores de 1 a 50. |
+| `POST` | `/sensor-data` | Recibe una lectura, la guarda en MongoDB y actualiza Redis. |
+| `GET` | `/api/sensor-data/latest` | Devuelve la última lectura desde Redis o, si la caché venció, desde MongoDB. |
+| `GET` | `/api/sensor-data/history?limit=10` | Devuelve las lecturas más recientes. `limit` admite valores de 1 a 50. |
 | `GET` | `/api/health` | Comprueba la conexión con MongoDB y Redis. |
 
-Si el cuerpo enviado a `POST /sensor-data` no es un objeto JSON no vacío, la API responde `400`. Las lecturas se guardan antes de actualizar Redis, así que una caída de la caché no descarta datos ya recibidos.
+El panel consulta las rutas de última lectura e histórico cada cinco segundos. Nginx sirve los archivos del frontend y reenvía `/api/` y `/sensor-data` al backend. Flask responde con `400` si el cuerpo no es un objeto JSON no vacío, y con `503` si no puede guardar o consultar los datos en MongoDB.
 
-Pruebas del backend (con sus dependencias instaladas):
+## Almacenamiento
 
-```bash
+MongoDB usa la base `taller_iot` y la colección `sensor_readings`. Cada documento conserva los campos enviados y agrega sus equivalentes normalizados (`device_id`, `temperature`, `humidity` y `water_level`), la fecha UTC de recepción (`received_at`) y el identificador `_id`.
+
+Redis usa la clave `sensor:latest`. Su valor es el JSON de la lectura más reciente y vence después de 30 segundos. La caché acelera la consulta del dato actual; MongoDB conserva el histórico y sirve como respaldo si Redis no tiene una copia vigente.
+
+## Componentes
+
+- **ESP32:** envía una lectura JSON cada diez segundos. El ejemplo está en `examples/esp32_sender.ino` y genera valores simulados; reemplázalos por las mediciones del montaje.
+- **Nginx:** entrega el panel y funciona como proxy entre el navegador, los clientes externos y Flask.
+- **Backend:** API construida con Flask. Valida y normaliza las lecturas, y coordina MongoDB y Redis.
+- **MongoDB:** almacena el histórico persistente.
+- **Redis:** conserva temporalmente la última lectura.
+- **Frontend:** presenta temperatura, humedad, nivel de agua, gráfico, histórico y alertas. La alerta de temperatura se activa sobre 30 °C y la de agua bajo 20 %.
+
+## Arquitectura del sistema
+
+El túnel de Cloudflare publica el servicio Nginx del computador anfitrión. Nginx sirve el panel y reenvía las solicitudes a la API; el backend se comunica con las dos bases de datos.
+
+```mermaid
+flowchart TB
+    subgraph CLIENTES[Dispositivos y usuarios]
+        ESP32[ESP32 y sensores]
+        POSTMAN[Profesor usando Postman]
+        BROWSER[Navegador]
+    end
+
+    TUNNEL[Cloudflare Quick Tunnel]
+
+    subgraph HOST[Computador del grupo · Docker Compose]
+        NGINX[Nginx · frontend y proxy]
+        API[Backend Flask]
+        MONGO[(MongoDB · histórico)]
+        REDIS[(Redis · caché de 30 s)]
+        NGINX --> API
+        API -->|Guarda lecturas| MONGO
+        API -->|Actualiza y consulta la última lectura| REDIS
+        MONGO -->|Entrega el dato si la caché venció| API
+    end
+
+    ESP32 -->|POST /sensor-data| TUNNEL
+    POSTMAN -->|POST /sensor-data| TUNNEL
+    BROWSER -->|Panel y consultas| TUNNEL
+    TUNNEL -->|Reenvía al puerto 8080| NGINX
+    NGINX -->|Sirve el panel| BROWSER
+```
+
+## Arquitectura del software
+
+```mermaid
+flowchart TD
+    subgraph FRONTEND[Frontend en el navegador]
+        POLLING[Consulta cada 5 segundos]
+        DISPLAY[Actualiza métricas, gráfico, alertas e histórico]
+        POLLING --> DISPLAY
+    end
+
+    NGINX[Nginx · archivos estáticos y proxy]
+
+    subgraph BACKEND[Backend Flask]
+        RECEIVE[POST /sensor-data]
+        VALIDATE[Valida el objeto JSON]
+        NORMALIZE[Normaliza nombres y nivel de agua]
+        SAVE[Agrega received_at y guarda la lectura]
+        LATEST[GET última lectura]
+        HISTORY[GET histórico · máximo 50]
+        RECEIVE --> VALIDATE --> NORMALIZE --> SAVE
+    end
+
+    MONGO[(MongoDB · sensor_readings)]
+    REDIS[(Redis · sensor:latest · TTL 30 s)]
+
+    POLLING -->|GET /api/sensor-data/latest y /history| NGINX
+    NGINX -->|Reenvía solicitudes| LATEST
+    NGINX -->|Reenvía solicitudes| HISTORY
+    NGINX -->|Reenvía POST| RECEIVE
+    SAVE --> MONGO
+    SAVE --> REDIS
+    LATEST -->|Primero consulta| REDIS
+    LATEST -->|Si la caché venció| MONGO
+    LATEST --> DISPLAY
+    HISTORY -->|Lee registros| MONGO
+    HISTORY --> DISPLAY
+```
+
+## Presentar el proyecto con Cloudflare Tunnel
+
+Primero inicia Docker Compose. En otra ventana de PowerShell, ejecuta:
+
+```powershell
+cloudflared tunnel --url http://localhost:8080
+```
+
+Cloudflare mostrará una URL `https://....trycloudflare.com`. Abre esa dirección para mostrar el panel. El endpoint obligatorio para Postman o el ESP32 es esa misma URL terminada en `/sensor-data`.
+
+La dirección Quick Tunnel es temporal. Mantén abierta la terminal de `cloudflared` y deja Docker ejecutándose durante la demostración. Si reinicias el túnel, Cloudflare puede asignar una URL distinta.
+
+## Configurar el ESP32
+
+En `examples/esp32_sender.ino`, reemplaza `TU_WIFI` y `TU_PASSWORD` por las credenciales locales y cambia `API_URL`:
+
+- En la red local, usa la IP del computador y el puerto 5000, por ejemplo `http://192.168.1.10:5000/sensor-data`.
+- Para enviar por Cloudflare Tunnel, usa la URL pública terminada en `/sensor-data`.
+
+El ejemplo envía valores simulados. Sustituye las variables de temperatura, humedad y nivel de agua por las lecturas de los sensores instalados.
+
+## Pruebas del backend
+
+Con Python y las dependencias de `backend/requirements.txt` instaladas, ejecuta:
+
+```powershell
 cd backend
 python -m pip install -r requirements.txt
 python -m unittest
 ```
 
-## Presentar con Cloudflare Tunnel
-
-El túnel publica el panel y Nginx reenvía las rutas `/api/` al backend dentro de Docker; por eso basta con compartir una sola URL y el navegador no necesita conocer puertos internos.
-
-1. Inicia los servicios desde la raíz del proyecto: `docker compose up --build`.
-2. Comprueba `http://localhost:8080/api/health` y que MongoDB y Redis indiquen `ok`.
-3. En otra terminal ejecuta `cloudflared tunnel --url http://localhost:8080`.
-4. Comparte la dirección `https://....trycloudflare.com` que aparece en la terminal. El endpoint para enviar lecturas será `https://....trycloudflare.com/api/sensor-data`.
-5. Mantén el computador, Docker y `cloudflared` funcionando durante la presentación. La URL Quick Tunnel es temporal y puede cambiar al reiniciar el túnel.
-
-En el ESP32, cambia `API_URL` por la URL pública completa terminada en `/api/sensor-data`. Para probar desde PowerShell con la URL pública, usa la misma llamada de ejemplo y reemplaza `localhost:8080` por el dominio del túnel.
-
-No hay autenticación en el endpoint de recepción para que el ESP32 y el profesor puedan enviar lecturas directamente. No publiques credenciales Wi-Fi ni contraseñas de bases de datos.
-
-No hay autenticación en el endpoint de recepción para que el ESP32 y el profesor puedan enviar lecturas directamente. Antes de exponer la API a Internet, limita el acceso o añade autenticación/rate limiting. No subas credenciales Wi-Fi ni cadenas de conexión con contraseñas al repositorio.
-
-## Arquitectura del sistema
-
-Describe los nodos y las comunicaciones físicas/lógicas del despliegue: el sensor origina las lecturas, la API procesa solicitudes HTTP, MongoDB conserva los datos, Redis acelera la consulta del último valor y el navegador presenta el panel.
-
-```mermaid
-flowchart LR
-    Sensor[ESP32 + sensores] -->|HTTP POST cada 10 s| API[Backend Flask]
-    Navegador[Frontend en navegador] -->|HTTP GET cada 5 s| API
-    API -->|Escritura y consultas históricas| Mongo[(MongoDB)]
-    API -->|Caché de última lectura| Redis[(Redis)]
-    API -->|JSON| Navegador
-```
-
-## Arquitectura del software
-
-Describe cómo se organizan las responsabilidades y las dependencias dentro de la solución; no representa máquinas ni ubicación física. El backend separa el flujo de recepción, la persistencia histórica y la lectura rápida. El frontend obtiene la API y transforma la respuesta en métricas, alertas, gráfico y tabla.
-
-```mermaid
-flowchart TD
-    subgraph Frontend
-        Polling[Polling cada 5 s] --> APIClient[Cliente HTTP]
-        APIClient --> Render[Render de métricas y alertas]
-        APIClient --> History[Gráfico y tabla histórica]
-    end
-    subgraph Backend
-        Routes[Flask: rutas y validación JSON] --> Receive[Recepción de lecturas]
-        Routes --> Query[Consulta latest e histórico]
-        Receive --> MongoWrite[Inserción MongoDB]
-        Receive --> CacheWrite[Actualización Redis]
-        Query --> CacheRead[Lectura Redis con fallback]
-        Query --> MongoRead[Consulta MongoDB]
-    end
-    APIClient --> Routes
-    MongoWrite --> Mongo[(Colección sensor_readings)]
-    MongoRead --> Mongo
-    CacheWrite --> Redis[(Clave sensor:latest)]
-    CacheRead --> Redis
-```
-
-## Ajustes para la presentación
-
-- En `frontend/app.js`, cambia `TEMPERATURE_LIMIT` y `LOW_WATER_LIMIT` para ajustar las alertas.
-- En `examples/esp32_sender.ino`, reemplaza las credenciales, dirección de API y valores simulados por los del montaje del grupo.
-- Explica que MongoDB es la fuente persistente, mientras que Redis evita consultar MongoDB para cada lectura del dato actual.
+El endpoint de recepción no requiere autenticación para permitir las pruebas del taller. No incluyas credenciales Wi-Fi ni contraseñas de bases de datos en el repositorio.

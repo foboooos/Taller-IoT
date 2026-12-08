@@ -7,8 +7,6 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 let isRefreshing = false;
 
 const elements = {
-  connection: document.getElementById("connection-pill"),
-  connectionLabel: document.getElementById("connection-label"),
   temperature: document.getElementById("temperature-value"),
   temperatureNote: document.getElementById("temperature-note"),
   temperatureState: document.getElementById("temperature-state"),
@@ -52,11 +50,6 @@ function formattedTime(value) {
   if (!value) return "–";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "–" : date.toLocaleString("es-CO", { dateStyle: "short", timeStyle: "medium" });
-}
-
-function setConnection(online, message) {
-  elements.connection.dataset.state = online ? "online" : "offline";
-  elements.connectionLabel.textContent = message;
 }
 
 async function fetchJson(path) {
@@ -280,20 +273,16 @@ async function refresh() {
       fetchJson("/sensor-data/latest"),
       fetchJson("/sensor-data/history?limit=10"),
     ]);
-    setConnection(true, "API disponible");
     renderCurrent(latest.data);
     renderHistory(history.data || []);
     elements.dataSource.textContent = latest.source === "redis" ? "Redis (caché)" : "MongoDB";
     elements.lastUpdated.textContent = `Última consulta: ${new Date().toLocaleTimeString("es-CO")}`;
   } catch (error) {
-    setConnection(false, "API sin respuesta");
     elements.dataSource.textContent = error.message;
   } finally {
     isRefreshing = false;
   }
 }
 
-document.getElementById("api-address").textContent = API_BASE_URL;
-document.getElementById("current-date").textContent = new Date().toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
 refresh();
 window.setInterval(refresh, POLL_INTERVAL_MS);
