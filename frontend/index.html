@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141415" />
+    <meta name="description" content="Lecturas recientes de la estación de sensores IoT." />
+    <title>Estación IoT — Sensores</title>
+    <link rel="stylesheet" href="styles.css?v=2" />
+    <script src="config.js"></script>
+    <script src="app.js?v=2" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
+    <div class="app-shell">
+
+      <main id="main-content">
+        <section class="page-heading" aria-labelledby="page-title">
+          <div>
+            <h1 id="page-title">Estación de sensores</h1>
+            <p class="subtitle">Lecturas en vivo de <strong id="device-value">esperando dispositivo</strong></p>
+          </div>
+          <div class="page-actions">
+            <div class="connection-status" id="connection-pill" role="status" aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="connection-label">Conectando API</span>
+            </div>
+            <p class="refresh-note"><span class="live-mark" aria-hidden="true"></span>Consulta cada 5 s</p>
+          </div>
+        </section>
+
+        <section class="monitor-grid" aria-label="Estado actual de la estación">
+          <article class="panel temperature-panel">
+            <div class="panel-heading">
+              <h2>Temperatura</h2>
+              <span class="temperature-state" id="temperature-state">Esperando lectura</span>
+            </div>
+            <div class="temperature-reading-wrap">
+              <div class="temperature-value"><span id="temperature-value">–</span><span class="metric-unit">°C</span></div>
+              <p class="temperature-note" id="temperature-note">Aún no se han recibido datos</p>
+            </div>
+            <div class="chart-wrap">
+              <svg id="temperature-chart" viewBox="0 0 700 220" role="img" aria-labelledby="chart-title chart-desc" preserveAspectRatio="none">
+                <title id="chart-title">Tendencia de temperatura</title>
+                <desc id="chart-desc">Histórico de temperatura de las lecturas recientes.</desc>
+                <g class="chart-grid" id="chart-grid" aria-hidden="true"></g>
+                <g class="chart-axis-labels" id="chart-y-labels" aria-hidden="true"></g>
+                <line class="chart-threshold" id="chart-threshold" visibility="hidden"></line>
+                <text class="chart-threshold-label" id="chart-threshold-label" visibility="hidden">30 °C</text>
+                <path class="chart-line" id="chart-line" d=""></path>
+                <circle class="chart-current-point" id="chart-current-point" visibility="hidden"></circle>
+                <g class="chart-axis-labels" id="chart-x-labels" aria-hidden="true"></g>
+              </svg>
+              <div class="chart-empty" id="chart-empty">El gráfico aparecerá con la primera lectura</div>
+            </div>
+            <div class="chart-foot">
+              <span id="chart-reading-count">0 lecturas</span>
+              <span>Umbral de alerta: 30 °C</span>
+            </div>
+          </article>
+
+          <aside class="side-column" aria-label="Otras mediciones y alertas">
+            <article class="panel readings-panel">
+              <div class="panel-heading"><h2>Otras mediciones</h2></div>
+              <dl class="measure-list">
+                <div class="measure-row">
+                  <dt>Humedad</dt>
+                  <dd><span id="humidity-value">–</span><span class="metric-unit">%</span></dd>
+                </div>
+                <div class="measure-row">
+                  <dt>Nivel de agua</dt>
+                  <dd><span id="water-value">–</span><span class="metric-unit">%</span></dd>
+                </div>
+              </dl>
+              <div class="device-meta" id="device-card" data-state="unknown">
+                <p class="device-state"><span class="status-dot" aria-hidden="true"></span><span id="device-state">Esperando sensor</span></p>
+                <p class="last-seen" id="last-seen">Sin lecturas recibidas</p>
+              </div>
+            </article>
+
+            <article class="panel alerts-panel">
+              <div class="panel-heading">
+                <h2>Alertas</h2>
+                <span class="alert-count" id="alert-count" aria-label="Alertas activas">0</span>
+              </div>
+              <div class="alert-status" id="alert-status" role="status" aria-live="polite">
+                <span class="alert-status-icon" aria-hidden="true"></span>
+                <span>Esperando datos del sensor</span>
+              </div>
+              <ul class="alert-rules">
+                <li><span class="rule-dot rule-temp" aria-hidden="true"></span><span>Temperatura</span><strong>&gt; 30 °C</strong></li>
+                <li><span class="rule-dot rule-water" aria-hidden="true"></span><span>Nivel de agua</span><strong>&lt; 20 %</strong></li>
+              </ul>
+            </article>
+          </aside>
+        </section>
+
+        <section class="panel history-panel" aria-labelledby="history-title">
+          <div class="panel-heading history-heading">
+            <h2 id="history-title">Histórico reciente</h2>
+            <span class="history-count" id="history-count">0 registros</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">Últimas diez lecturas de sensores recibidas</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Hora de recepción</th>
+                  <th scope="col">Dispositivo</th>
+                  <th scope="col">Temperatura</th>
+                  <th scope="col">Humedad</th>
+                  <th scope="col">Nivel de agua</th>
+                </tr>
+              </thead>
+              <tbody id="history-body">
+                <tr><td class="empty-row" colspan="5">Aún no hay lecturas guardadas</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel-footer">
+            <span>Último dato: <strong id="data-source">Esperando</strong></span>
+            <span id="last-updated">Consulta pendiente</span>
+          </div>
+        </section>
+      </main>
+      <footer class="footer"><span>Monitor IoT · Taller 5</span><span>API <code id="api-address"></code></span></footer>
+    </div>
+  </body>
+</html>
