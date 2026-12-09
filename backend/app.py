@@ -44,7 +44,10 @@ def serialize(document):
     if "_id" in result:
         result["_id"] = str(result["_id"])
     if isinstance(result.get("received_at"), datetime):
-        result["received_at"] = result["received_at"].isoformat()
+        received_at = result["received_at"]
+        if received_at.tzinfo is None:
+            received_at = received_at.replace(tzinfo=UTC)
+        result["received_at"] = received_at.isoformat()
     return result
 
 

@@ -49,7 +49,7 @@ function formatted(value, digits = 1) {
 function formattedTime(value) {
   if (!value) return "–";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "–" : date.toLocaleString("es-CO", { dateStyle: "short", timeStyle: "medium" });
+  return Number.isNaN(date.getTime()) ? "–" : date.toLocaleString("es-CL", { dateStyle: "short", timeStyle: "medium", timeZone: "America/Santiago" });
 }
 
 async function fetchJson(path) {
@@ -82,8 +82,8 @@ function renderCurrent(reading) {
   const age = Date.now() - receivedAt;
   const deviceIsFresh = Number.isFinite(receivedAt) && age >= -SENSOR_STALE_MS && age <= SENSOR_STALE_MS;
 
-  elements.temperature.textContent = formatted(temperature);
-  elements.humidity.textContent = formatted(humidity);
+  elements.temperature.textContent = formatted(temperature, 2);
+  elements.humidity.textContent = formatted(humidity, 2);
   elements.water.textContent = formatted(water);
   elements.device.textContent = reading.device_id || "sensor sin nombre";
   elements.deviceState.textContent = deviceIsFresh ? "Sensor activo" : "Sin lectura reciente";
@@ -154,8 +154,8 @@ function renderHistory(readings) {
     const values = [
       ["Hora de recepción", formattedTime(reading.received_at)],
       ["Dispositivo", reading.device_id || "Sensor sin nombre"],
-      ["Temperatura", numericValue(reading.temperature) === null ? "–" : `${formatted(reading.temperature)} °C`],
-      ["Humedad", numericValue(reading.humidity) === null ? "–" : `${formatted(reading.humidity)} %`],
+      ["Temperatura", numericValue(reading.temperature) === null ? "–" : `${formatted(reading.temperature, 2)} °C`],
+      ["Humedad", numericValue(reading.humidity) === null ? "–" : `${formatted(reading.humidity, 2)} %`],
       ["Nivel de agua", numericValue(reading.water_level) === null ? "–" : `${formatted(reading.water_level)} %`],
     ];
     values.forEach(([label, value]) => {
@@ -188,7 +188,7 @@ function timeLabel(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "–"
-    : date.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    : date.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "America/Santiago" });
 }
 
 function drawChart(readings) {
@@ -262,7 +262,7 @@ function drawChart(readings) {
     elements.chartXLabels.append(svgElement("text", { x, y: 198, "text-anchor": index === 0 ? "start" : index === values.length - 1 ? "end" : "middle" }, timeLabel(ordered[index].received_at)));
   });
 
-  elements.chartDescription.textContent = `Tendencia de ${values.length} lecturas; temperatura entre ${formatted(rawMin)} y ${formatted(rawMax)} grados Celsius.`;
+  elements.chartDescription.textContent = `Tendencia de ${values.length} lecturas; temperatura entre ${formatted(rawMin, 2)} y ${formatted(rawMax, 2)} grados Celsius.`;
 }
 
 async function refresh() {
@@ -276,7 +276,7 @@ async function refresh() {
     renderCurrent(latest.data);
     renderHistory(history.data || []);
     elements.dataSource.textContent = latest.source === "redis" ? "Redis (caché)" : "MongoDB";
-    elements.lastUpdated.textContent = `Última consulta: ${new Date().toLocaleTimeString("es-CO")}`;
+    elements.lastUpdated.textContent = `Última consulta: ${new Date().toLocaleTimeString("es-CL", { timeZone: "America/Santiago" })}`;
   } catch (error) {
     elements.dataSource.textContent = error.message;
   } finally {
