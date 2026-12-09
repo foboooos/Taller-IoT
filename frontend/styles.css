@@ -154,6 +154,10 @@ h2 {
   color: var(--warning);
 }
 
+.temperature-state[data-state="danger"] {
+  color: var(--danger);
+}
+
 .temperature-reading-wrap {
   display: flex;
   align-items: baseline;
@@ -171,6 +175,14 @@ h2 {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+}
+
+.temperature-value[data-state="warning"] {
+  color: var(--warning);
+}
+
+.temperature-value[data-state="danger"] {
+  color: var(--danger);
 }
 
 .metric-unit {
@@ -366,6 +378,10 @@ h2 {
   color: var(--warning);
 }
 
+.alert-count[data-severity="danger"] {
+  color: var(--danger);
+}
+
 .alert-status {
   display: flex;
   align-items: center;
@@ -391,6 +407,14 @@ h2 {
 
 .alert-status[data-severity="warning"] .alert-status-icon {
   background: var(--warning);
+}
+
+.alert-status[data-severity="danger"] {
+  color: var(--danger);
+}
+
+.alert-status[data-severity="danger"] .alert-status-icon {
+  background: var(--danger);
 }
 
 .alert-status[data-severity="normal"] .alert-status-icon {

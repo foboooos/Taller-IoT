@@ -8,6 +8,7 @@ let isRefreshing = false;
 
 const elements = {
   temperature: document.getElementById("temperature-value"),
+  temperatureValue: document.querySelector(".temperature-value"),
   temperatureNote: document.getElementById("temperature-note"),
   temperatureState: document.getElementById("temperature-state"),
   humidity: document.getElementById("humidity-value"),
@@ -62,6 +63,7 @@ async function fetchJson(path) {
 function renderCurrent(reading) {
   if (!reading) {
     elements.temperature.textContent = "–";
+    elements.temperatureValue.dataset.state = "unknown";
     elements.humidity.textContent = "–";
     elements.water.textContent = "–";
     elements.device.textContent = "esperando dispositivo";
@@ -81,8 +83,12 @@ function renderCurrent(reading) {
   const receivedAt = new Date(reading.received_at).getTime();
   const age = Date.now() - receivedAt;
   const deviceIsFresh = Number.isFinite(receivedAt) && age >= -SENSOR_STALE_MS && age <= SENSOR_STALE_MS;
+  const temperatureSeverity = temperature === null
+    ? "unknown"
+    : temperature >= 40 ? "danger" : temperature >= 30 ? "warning" : "normal";
 
   elements.temperature.textContent = formatted(temperature, 2);
+  elements.temperatureValue.dataset.state = temperatureSeverity;
   elements.humidity.textContent = formatted(humidity, 2);
   elements.water.textContent = formatted(water);
   elements.device.textContent = reading.device_id || "sensor sin nombre";
@@ -94,9 +100,7 @@ function renderCurrent(reading) {
   elements.temperatureState.textContent = temperature === null
     ? "Sin medición"
     : temperature > TEMPERATURE_LIMIT ? "Sobre el umbral" : "Dentro del umbral";
-  elements.temperatureState.dataset.state = temperature === null
-    ? "unknown"
-    : temperature > TEMPERATURE_LIMIT ? "warning" : "normal";
+  elements.temperatureState.dataset.state = temperatureSeverity;
   elements.lastSeen.textContent = `Recibido ${formattedTime(reading.received_at)}`;
   renderAlerts(reading);
 }
@@ -105,6 +109,7 @@ function renderAlerts(reading) {
   if (!reading) {
     elements.alertCount.textContent = "0";
     elements.alertCount.dataset.alert = "false";
+    elements.alertCount.dataset.severity = "unknown";
     elements.alertStatus.dataset.severity = "unknown";
     const icon = document.createElement("span");
     icon.className = "alert-status-icon";
@@ -124,11 +129,15 @@ function renderAlerts(reading) {
 
   elements.alertCount.textContent = String(alerts.length);
   elements.alertCount.dataset.alert = String(alerts.length > 0);
-  elements.alertStatus.dataset.severity = alerts.length ? "warning" : "normal";
+  const severity = temperature !== null && temperature >= 40
+    ? "danger"
+    : alerts.length ? "warning" : "normal";
+  elements.alertCount.dataset.severity = severity;
+  elements.alertStatus.dataset.severity = severity;
   const icon = document.createElement("span");
   icon.className = "alert-status-icon";
   icon.setAttribute("aria-hidden", "true");
-  icon.dataset.state = alerts.length ? "warning" : "normal";
+  icon.dataset.state = severity;
   const message = document.createElement("span");
   message.textContent = alerts.length ? alerts.join(" · ") : "Todas las lecturas dentro del umbral";
   elements.alertStatus.replaceChildren(icon, message);
