@@ -163,10 +163,9 @@ La dirección Quick Tunnel es temporal. Mantén abierta la terminal de `cloudfla
 
 ## Configurar el ESP32
 
-En `examples/esp32_sender.ino`, reemplaza `TU_WIFI` y `TU_PASSWORD` por las credenciales locales y cambia `API_URL`:
+En `examples/esp32_sender.ino`, reemplaza `TU_WIFI` y `TU_PASSWORD` por las credenciales de la red a la que se conectará el ESP32. Para la presentación, inicia el Quick Tunnel, copia la URL que genera y configura `API_URL` con esa dirección más `/sensor-data`. Después carga el programa al ESP32. Si reinicias el Quick Tunnel y cambia la URL, actualiza `API_URL` y vuelve a cargar el programa.
 
-- En la red local, usa la IP del computador y el puerto 5000, por ejemplo `http://192.168.1.10:5000/sensor-data`.
-- Para enviar por Cloudflare Tunnel, usa la URL pública terminada en `/sensor-data`.
+El ejemplo valida el certificado HTTPS con el paquete integrado de certificados raíz del ESP32 y sincroniza la hora por NTP antes de enviar. Así el dispositivo puede enviar por el túnel desde cualquier red Wi-Fi con acceso a Internet.
 
 El ejemplo envía valores simulados. Sustituye las variables de temperatura, humedad y nivel de agua por las lecturas de los sensores instalados.
 
