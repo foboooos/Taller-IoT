@@ -49,7 +49,7 @@ La API recibe el formato indicado en el taller:
 }
 ```
 
-En Postman, crea una solicitud `POST` a `http://localhost:8080/sensor-data`. Selecciona **Body → raw → JSON**, pega el objeto anterior y pulsa **Send**. La respuesta esperada es `201 Created`.
+Para simular una lectura durante las pruebas, envía desde Postman una solicitud `POST` a `http://localhost:8080/sensor-data`. Selecciona **Body → raw → JSON**, pega el objeto anterior y pulsa **Send**. La respuesta esperada es `201 Created`. En la presentación, el ESP32 envía las lecturas a esta ruta.
 
 El endpoint también acepta los nombres `device_id`, `temperature`, `humidity` y `water_level`. Los campos adicionales del JSON se conservan. `nivelAgua` debe ser un entero entre 0 y 4; la API lo convierte a `water_level` en porcentaje: 0, 25, 50, 75 o 100.
 
@@ -83,71 +83,11 @@ Redis usa la clave `sensor:latest`. Su valor es el JSON de la lectura más recie
 
 El túnel de Cloudflare publica el servicio Nginx del computador anfitrión. Nginx sirve el panel y reenvía las solicitudes a la API; el backend se comunica con las dos bases de datos.
 
-```mermaid
-flowchart TB
-    subgraph CLIENTES[Dispositivos y usuarios]
-        ESP32[ESP32 y sensores]
-        POSTMAN[Profesor usando Postman]
-        BROWSER[Navegador]
-    end
-
-    TUNNEL[Cloudflare Quick Tunnel]
-
-    subgraph HOST[Computador del grupo · Docker Compose]
-        NGINX[Nginx · frontend y proxy]
-        API[Backend Flask]
-        MONGO[(MongoDB · histórico)]
-        REDIS[(Redis · caché de 30 s)]
-        NGINX --> API
-        API -->|Guarda lecturas| MONGO
-        API -->|Actualiza y consulta la última lectura| REDIS
-        MONGO -->|Entrega el dato si la caché venció| API
-    end
-
-    ESP32 -->|POST /sensor-data| TUNNEL
-    POSTMAN -->|POST /sensor-data| TUNNEL
-    BROWSER -->|Panel y consultas| TUNNEL
-    TUNNEL -->|Reenvía al puerto 8080| NGINX
-    NGINX -->|Sirve el panel| BROWSER
-```
+![Arquitectura del sistema](docs/arquitectura-sistema.png)
 
 ## Arquitectura del software
 
-```mermaid
-flowchart TD
-    subgraph FRONTEND[Frontend en el navegador]
-        POLLING[Consulta cada 5 segundos]
-        DISPLAY[Actualiza métricas, gráfico, alertas e histórico]
-        POLLING --> DISPLAY
-    end
-
-    NGINX[Nginx · archivos estáticos y proxy]
-
-    subgraph BACKEND[Backend Flask]
-        RECEIVE[POST /sensor-data]
-        VALIDATE[Valida el objeto JSON]
-        NORMALIZE[Normaliza nombres y nivel de agua]
-        SAVE[Agrega received_at y guarda la lectura]
-        LATEST[GET última lectura]
-        HISTORY[GET histórico · máximo 50]
-        RECEIVE --> VALIDATE --> NORMALIZE --> SAVE
-    end
-
-    MONGO[(MongoDB · sensor_readings)]
-    REDIS[(Redis · sensor:latest · TTL 30 s)]
-
-    POLLING -->|GET /api/sensor-data/latest y /history| NGINX
-    NGINX -->|Reenvía solicitudes| LATEST
-    NGINX -->|Reenvía solicitudes| HISTORY
-    NGINX -->|Reenvía POST| RECEIVE
-    SAVE --> MONGO
-    SAVE --> REDIS
-    LATEST -->|Primero consulta| REDIS
-    LATEST -->|Si la caché venció| MONGO
-    LATEST --> DISPLAY
-    HISTORY -->|Lee registros| MONGO
-    HISTORY --> DISPLAY
-```
+![Arquitectura del software](docs/arquitectura-software.png)
 
 ## Presentar el proyecto con Cloudflare Tunnel
 
@@ -157,7 +97,7 @@ Primero inicia Docker Compose. En otra ventana de PowerShell, ejecuta:
 cloudflared tunnel --url http://localhost:8080
 ```
 
-Cloudflare mostrará una URL `https://....trycloudflare.com`. Abre esa dirección para mostrar el panel. El endpoint obligatorio para Postman o el ESP32 es esa misma URL terminada en `/sensor-data`.
+Cloudflare mostrará una URL `https://....trycloudflare.com`. Abre esa dirección para mostrar el panel. Configura el ESP32 para enviar las lecturas a esa URL terminada en `/sensor-data`.
 
 La dirección Quick Tunnel es temporal. Mantén abierta la terminal de `cloudflared` y deja Docker ejecutándose durante la demostración. Si reinicias el túnel, Cloudflare puede asignar una URL distinta.
 
